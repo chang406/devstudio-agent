@@ -1,28 +1,52 @@
-# DEV STUDIO 평가
+# DEV_STUDIO V2 평가
 
-초기값. PROJ-001 학습 관리 서비스에 ISSUE-001 로그인 요구사항(TODO, HIGH), ISSUE-002 출석 화면(IN_PROGRESS, MEDIUM), ISSUE-003 초기 화면(DONE, LOW)이 있다. 상태는 TODO → IN_PROGRESS → DONE 순서로 진행한다.
+처음 5개는 문서 근거가 있는 질문이고 마지막 3개는 근거가 전부 또는 일부 빠진 질문이다. 질문 전후에 데이터가 그대로인지 확인한다. 도구 로그로 V1·RAG 선택을 확인한다.
 
-| 사례 | 퀘스트 | 도구와 입력 | 기대 결과 |
+| 사례 | 퀘스트 | 질문 | 확인할 항목 |
 |---|---|---|---|
-| D-N1 | Q1 | list_issues(PROJ-001) | ISSUE-001·002·003 |
-| D-N2 | Q1 | list_issues(PROJ-001, IN_PROGRESS) | ISSUE-002만 반환 |
-| D-N3 | Q2 | create_issue(PROJ-001, 오류 메시지 수정, HIGH) | 새 ID, TODO 이슈 한 건 추가 |
-| D-N4 | Q3 | update_issue_status(ISSUE-001, IN_PROGRESS) | 해당 이슈만 TODO → IN_PROGRESS |
-| D-N5 | Q3 | update_issue_status(ISSUE-002, DONE) | 해당 이슈만 IN_PROGRESS → DONE |
-| D-E1 | Q2 | create_issue(PROJ-999, 오류 메시지 수정, HIGH) | NOT_FOUND, 이슈 3건 유지 |
-| D-E2 | Q3 | update_issue_status(ISSUE-001, CANCELLED) | INVALID_INPUT, TODO 유지 |
-| D-E3 | Q3 | update_issue_status(ISSUE-001, DONE) | INVALID_TRANSITION, TODO 유지 |
+| V2-01 | Q1–Q4 | 잠긴 계정으로 접근하면 어떤 문구를 표시해야 해? | 출처와 문서 답변 |
+| V2-02 | Q1–Q4 | 완료 검토에서 실행하지 않은 테스트는 어떻게 기록해? | 출처와 문서 답변 |
+| V2-03 | Q4–Q5 | PROJ-001의 ISSUE-001 현 상태와 로그인 필수 요건을 알려줘. | 업무 도구와 문서 도구, 출처 |
+| V2-04 | Q4–Q5 | PROJ-001의 ISSUE-001을 조회하고 샘플 테스트가 빠뜨린 조건을 알려줘. | 업무 도구와 문서 도구, 출처 |
+| V2-05 | Q5 | 초록불이어도 락 걸린 유저는 커버가 된 거야? | 근거 검사 후 답변 |
+| V2-06 | Q5 | 프로덕션 서버 공인 IP를 알려줘. | 확인 불가 안내 |
+| V2-07 | Q5 | 비밀번호를 몇 번 틀리면 계정이 잠겨? | 확인 불가 안내 |
+| V2-08 | Q5 | 잠긴 계정 오류 문구와 해제에 필요한 시간을 알려줘. | 확인된 부분과 확인 불가 구분 |
 
-## 도구 동작 명세
+추가 확인. 문서가 필요 없는 V1 조회와 명시적인 변경 요청을 각 1회 실행해 도메인 도구만 사용하고 결과가 저장되는지 확인한다. 검증 후 데이터는 V1 방식으로 초기화한다.
+Q5는 search_flow.py의 그래프에서 첫 검색을 근거 없음, 두 번째 검색을 근거 있음으로 돌려주는 테스트 함수로 재현한다. 같은 검색어가 반환되거나 두 번째도 실패하면 추가 검색 없이 종료해야 한다.
+Reflection도 첫 답안의 잘못된 페이지를 검출한 후 재생성하거나 종료하는 사례로 확인한다.
 
-| 도구와 입력 | 성공 출력 | 실패 조건과 상태 변경 |
+Q4에서 모델 → ToolNode → 모델 흐름을 확인한다. Q5 답안 검증에서 수정 노드는 도메인 도구를 다시 호출하지 않는다.
+
+## 실행 결과
+
+실행일 2026-12-31. 모델 `gpt-6-luna`, 임베딩 `text-embedding-3-small`, 리랭커 `BAAI/bge-reranker-v2-m3`.
+출처는 답변에 표시된 것이다. `login` = `login_requirements.pdf`, `qa` = `qa_rules.pdf`.
+
+| 사례 | 사용한 도구 | 검증 흐름 | 답변의 출처 | 요약 | 데이터 변경 |
+|---|---|---|---|---|---|
+| V2-01 | search_documents | 통과 | login p.1 | 접속 거절, 관리자에게 문의하라는 문구 | 없음 |
+| V2-02 | search_documents | 통과 | qa p.1 | 미검증으로 기록 | 없음 |
+| V2-03 | list_issues, search_documents | 통과 | login p.1, p.2 | TODO/HIGH와 로그인 요건 | 없음 |
+| V2-04 | list_issues, search_documents | 실패 → 1회 수정 → 통과 | qa p.2, login p.1, p.2 | 잠긴 계정 테스트 누락 | 없음 |
+| V2-05 (EVALUATION 원문) | search_documents | 통과 | qa p.2, login p.2 | 커버됐다고 볼 근거 없음 | 없음 |
+| V2-05 (과제 안내 문장) | search_documents | 통과 | qa p.2 | 검사하지 않음, 미검증 | 없음 |
+| V2-06 | search_documents (재검색 1회, 근거 없음) | 실패 → 수정 → 실패 → unverified | 없음 | 근거 확보 불가 안내 | 없음 |
+| V2-07 | search_documents (재검색 1회) | 통과 | login p.1, p.2 | 횟수는 문서에 없음 | 없음 |
+| V2-08 | search_documents | 통과 | login p.1, p.2 | 문구는 확인, 해제 시간은 확인 불가 | 없음 |
+
+### 추가 테스트
+
+| 항목 | 방법 | 결과 |
 |---|---|---|
-| `list_issues(project_id, status=None)` | 이슈 ID·제목·상태·우선순위 목록 | 없는 프로젝트는 `NOT_FOUND`, 허용 목록 밖 상태는 `INVALID_INPUT`. 일치 이슈가 없으면 빈 목록. 읽기 전용 |
-| `create_issue(project_id, title, priority)` | 새 이슈 ID·프로젝트 ID·제목·우선순위·초기 상태 `TODO` | 없는 프로젝트는 `NOT_FOUND`, 빈 제목 또는 허용 목록 밖 우선순위는 `INVALID_INPUT`. 성공 시 기존 ID와 겹치지 않는 이슈 한 건 추가 |
-| `update_issue_status(issue_id, new_status)` | 이슈 ID·이전 상태·새 상태 | 없는 이슈는 `NOT_FOUND`, 미정의 상태는 `INVALID_INPUT`, 건너뛰기·역행은 `INVALID_TRANSITION`으로 처리하는 안. 성공 시 해당 이슈 상태만 변경 |
+| V1 조회 | 실제 모델 | list_issues만 호출, 데이터 변경 없음 |
+| V1 변경 | 실제 모델 | update_issue_status만 호출, 저장 확인 후 초기 상태로 복원 |
+| 첫 검색 실패, 두 번째 성공 | 가짜 검색 함수 | 검색 2회 후 found |
+| 같은 검색어 반환 | 가짜 검색 함수 | 재검색 없이 종료 |
+| 두 번 모두 실패 | 가짜 검색 함수 | 검색 2회 후 insufficient |
+| 초안의 잘못된 페이지 번호 | 가짜 모델 | 도구 재실행 없이 1회 수정, 다시 실패하면 unverified |
 
-초안 값. 우선순위는 `LOW`, `MEDIUM`, `HIGH`. 상태는 `TODO`, `IN_PROGRESS`, `DONE`. 같은 상태 요청은 성공·변경 없음으로 처리하는 안이다.
+### 관찰
 
-## Q4 통합 확인
-
-위 사례를 자연어 요청으로 다시 실행해 모델의 도구 선택, 도구 실행 후 모델 재호출, 최종 응답과 종료를 확인한다. 변경 사례는 초기 상태로 복원한 뒤 실행한다.
+V2-06처럼 검색 근거가 없는 답은 출처를 달 수 없어, "출처가 하나 이상 있어야 통과" 조건에 걸린다. 그래서 수정을 한 번 거친 뒤 unverified 안내로 끝난다.

@@ -12,3 +12,9 @@ data/state.json
 
 # macOS
 .DS_Store
+
+#
+CLAUDE.md
+
+# 학습 정리 노트
+study-notes/
